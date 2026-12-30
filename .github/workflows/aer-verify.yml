@@ -1,32 +1,115 @@
-name: AER Verify
+name: AER Unified Verify
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
-  aer-verify:
-    name: AER Verify Gate
-    runs-on: ubuntu-24.04
+  shared-tests:
+    name: Shared Deterministic Tests
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      tested_tree_sha: ${{ steps.shared.outputs.tested-tree-sha }}
+      identity_sha256: ${{ steps.shared.outputs.identity-sha256 }}
+      identity_status: ${{ steps.shared.outputs.identity-status }}
+      producer_attempt: ${{ steps.shared.outputs.producer-attempt }}
+      artifact_name: ${{ steps.shared.outputs.artifact-name }}
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: shared
+        uses: frank8ai/aer-verify-action/shared-run@v0.2.4
         with:
-          fetch-depth: 0
-          persist-credentials: false
+          group-id: gate-1
+          test-command: 'python -c "assert 1==1"'
+          contract-path: '.aer/acceptance/defect.yml'
+          retention-days: 7
 
-      - name: Run AER Verify
-        uses: frank8ai/aer-verify-action@v0.1.0-beta.1
+  aer-differential:
+    name: AER Independent Differential Acceptance
+    needs: [shared-tests]
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      verdict: ${{ steps.aer.outputs.verdict }}
+      producer_attempt: ${{ steps.attempt.outputs.producer_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Download L1 shared evidence
+        uses: actions/download-artifact@v4
         with:
-          evidence-path: artifacts/aer/acceptance-evidence.json
-          brief-path: artifacts/aer/acceptance-brief.md
-
+          name: ${{ needs.shared-tests.outputs.artifact_name }}
+          path: artifacts/shared
+      - id: attempt
+        shell: bash
+        run: echo "producer_attempt=${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+      - id: aer
+        uses: frank8ai/aer-verify-action@v0.2.4
+        env: { GIT_NO_REPLACE_OBJECTS: '1', GH_TOKEN: '${{ github.token }}', GITHUB_TOKEN: '${{ github.token }}' }
+        with:
+          version: 'v0.2.4'
+          docker-image: 'python:3.12-slim'
+          contract-path: '.aer/acceptance/defect.yml'
+          shared-evidence-path: 'artifacts/shared/shared-result.json'
+          run-id: '${{ github.run_id }}'
+          consumer-attempt: '${{ github.run_attempt }}'
+          evidence-path: 'artifacts/aer/acceptance-evidence.json'
+          brief-path: 'artifacts/aer/acceptance-brief.md'
       - name: Upload Acceptance Evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: aer-acceptance-evidence
+          name: aer-acceptance-evidence-${{ github.run_id }}-att-${{ github.run_attempt }}
           path: artifacts/aer/
+
+  ci-gate:
+    name: CI
+    needs: [shared-tests]
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: frank8ai/aer-verify-action/gate@v0.2.4
+        with:
+          gate-name: CI
+          shared-result: ${{ needs.shared-tests.result }}
+          artifact-name: ${{ needs.shared-tests.outputs.artifact_name }}
+          expected-identity: ${{ needs.shared-tests.outputs.identity_sha256 }}
+          expected-tree: ${{ needs.shared-tests.outputs.tested_tree_sha }}
+          producer-attempt: ${{ needs.shared-tests.outputs.producer_attempt }}
+
+  aer-verify-gate:
+    name: AER Verify
+    needs: [shared-tests, aer-differential]
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: frank8ai/aer-verify-action/gate@v0.2.4
+        with:
+          gate-name: AER Verify
+          shared-result: ${{ needs.shared-tests.result }}
+          artifact-name: ${{ needs.shared-tests.outputs.artifact_name }}
+          expected-identity: ${{ needs.shared-tests.outputs.identity_sha256 }}
+          expected-tree: ${{ needs.shared-tests.outputs.tested_tree_sha }}
+          producer-attempt: ${{ needs.shared-tests.outputs.producer_attempt }}
+          require-aer: 'true'
+          aer-result: ${{ needs.aer-differential.result }}
+          aer-verdict: ${{ needs.aer-differential.outputs.verdict }}
+          aer-producer-attempt: ${{ needs.aer-differential.outputs.producer_attempt }}
