@@ -1,0 +1,10 @@
+schemaVersion: "acceptance-contract/v1"
+protocol: "REGRESSION_ONLY"
+condition: "REGRESSION_GATES"
+baselineExpected: "DEFECT_ABSENT"
+candidateExpected: "DEFECT_ABSENT"
+source: "BASE_BRANCH_TRUSTED"
+description: "Trusted regression contract for F01/F02/F03 unified L1 dedup and default auto-merge verification."
+gates:
+  - id: unit
+    command: "python3 -m unittest discover -s tests -q"
