@@ -39,13 +39,13 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, persist-credentials: false }
       - id: shared
-        uses: frank8ai/aer-verify-action/shared-run@fc722b16011d756502117a74dc3e5b5749cfa1b8
+        uses: frank8ai/aer-verify-action/shared-run@cb5ae5a5bdec2edf1543a54fd73b9bc2dda2f1e9 # v0.2.5
         with:
           group-id: unit
           test-command: "python3 -m unittest discover -s tests -q"
           contract-path: '.aer/acceptance/default.yml'
           docker-image: 'python:3.12-slim'
-          runtime-version: 'v0.2.4'
+          runtime-version: 'v0.2.5'
           retention-days: 7
 
   aer-differential:
@@ -72,10 +72,10 @@ jobs:
           name: ${{ needs.shared-tests.outputs.artifact_name }}
           path: artifacts/shared
       - id: aer
-        uses: frank8ai/aer-verify-action@fc722b16011d756502117a74dc3e5b5749cfa1b8
+        uses: frank8ai/aer-verify-action@cb5ae5a5bdec2edf1543a54fd73b9bc2dda2f1e9 # v0.2.5
         env: { GIT_NO_REPLACE_OBJECTS: '1', GH_TOKEN: '${{ github.token }}', GITHUB_TOKEN: '${{ github.token }}' }
         with:
-          version: 'v0.2.4'
+          version: 'v0.2.5'
           docker-image: ${{ needs.shared-tests.outputs.image_digest || 'python:3.12-slim' }}
           contract-path: '.aer/acceptance/default.yml'
           shared-evidence-path: ${{ (needs.shared-tests.result == 'success' && inputs.force_full_ci != true && !(github.event.pull_request.labels && contains(github.event.pull_request.labels.*.name, 'force-full-ci'))) && 'artifacts/shared/shared-result.json' || '' }}
@@ -90,7 +90,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: frank8ai/aer-verify-action/gate@fc722b16011d756502117a74dc3e5b5749cfa1b8
+      - uses: frank8ai/aer-verify-action/gate@cb5ae5a5bdec2edf1543a54fd73b9bc2dda2f1e9 # v0.2.5
         with:
           gate-name: CI
           shared-result: ${{ needs.shared-tests.result }}
@@ -109,7 +109,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: frank8ai/aer-verify-action/gate@fc722b16011d756502117a74dc3e5b5749cfa1b8
+      - uses: frank8ai/aer-verify-action/gate@cb5ae5a5bdec2edf1543a54fd73b9bc2dda2f1e9 # v0.2.5
         with:
           gate-name: AER Verify Gate
           shared-result: ${{ needs.shared-tests.result }}
