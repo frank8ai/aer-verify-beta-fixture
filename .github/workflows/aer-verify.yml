@@ -42,8 +42,8 @@ jobs:
         uses: frank8ai/aer-verify-action/shared-run@4c44fda90190325670eb98f45fdea34693bc7bee
         with:
           group-id: unit
-          test-command: "python3 reproduce.py"
-          contract-path: '.aer/acceptance/defect.yml'
+          test-command: "python3 -m unittest discover -s tests -q"
+          contract-path: '.aer/acceptance/default.yml'
           docker-image: 'python:3.12-slim'
           runtime-version: 'v0.2.4'
           retention-days: 7
@@ -77,7 +77,7 @@ jobs:
         with:
           version: 'v0.2.4'
           docker-image: ${{ needs.shared-tests.outputs.image_digest || 'python:3.12-slim' }}
-          contract-path: '.aer/acceptance/defect.yml'
+          contract-path: '.aer/acceptance/default.yml'
           shared-evidence-path: ${{ (needs.shared-tests.result == 'success' && inputs.force_full_ci != true && !(github.event.pull_request.labels && contains(github.event.pull_request.labels.*.name, 'force-full-ci'))) && 'artifacts/shared/shared-result.json' || '' }}
           run-id: '${{ github.run_id }}'
           consumer-attempt: '${{ github.run_attempt }}'
