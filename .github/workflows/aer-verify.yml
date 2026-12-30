@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, persist-credentials: false }
       - id: shared
-        uses: frank8ai/aer-verify-action/shared-run@4c44fda90190325670eb98f45fdea34693bc7bee
+        uses: frank8ai/aer-verify-action/shared-run@fc722b16011d756502117a74dc3e5b5749cfa1b8
         with:
           group-id: unit
           test-command: "python3 -m unittest discover -s tests -q"
@@ -72,7 +72,7 @@ jobs:
           name: ${{ needs.shared-tests.outputs.artifact_name }}
           path: artifacts/shared
       - id: aer
-        uses: frank8ai/aer-verify-action@4c44fda90190325670eb98f45fdea34693bc7bee
+        uses: frank8ai/aer-verify-action@fc722b16011d756502117a74dc3e5b5749cfa1b8
         env: { GIT_NO_REPLACE_OBJECTS: '1', GH_TOKEN: '${{ github.token }}', GITHUB_TOKEN: '${{ github.token }}' }
         with:
           version: 'v0.2.4'
@@ -90,7 +90,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: frank8ai/aer-verify-action/gate@4c44fda90190325670eb98f45fdea34693bc7bee
+      - uses: frank8ai/aer-verify-action/gate@fc722b16011d756502117a74dc3e5b5749cfa1b8
         with:
           gate-name: CI
           shared-result: ${{ needs.shared-tests.result }}
@@ -109,7 +109,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: frank8ai/aer-verify-action/gate@4c44fda90190325670eb98f45fdea34693bc7bee
+      - uses: frank8ai/aer-verify-action/gate@fc722b16011d756502117a74dc3e5b5749cfa1b8
         with:
           gate-name: AER Verify Gate
           shared-result: ${{ needs.shared-tests.result }}
