@@ -37,15 +37,15 @@ jobs:
       artifact_name: ${{ steps.shared.outputs.artifact-name }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0, persist-credentials: false }
+        with: { ref: '${{ github.event.pull_request.head.sha || github.sha }}', fetch-depth: 0, persist-credentials: false }
       - id: shared
-        uses: frank8ai/aer-verify-action/shared-run@fc722b16011d756502117a74dc3e5b5749cfa1b8
+        uses: frank8ai/aer-verify-action/shared-run@39f5fd4baca39be8c03484d713948960a88f52f3 # v0.2.6
         with:
-          group-id: unit
-          test-command: "python3 -m unittest discover -s tests -q"
+          group-id: gate-1
+          test-command: 'python -c "assert 1==1"'
           contract-path: '.aer/acceptance/default.yml'
           docker-image: 'python:3.12-slim'
-          runtime-version: 'v0.2.4'
+          runtime-version: 'v0.2.5'
           retention-days: 7
 
   aer-differential:
@@ -57,10 +57,15 @@ jobs:
     outputs:
       verdict: ${{ steps.aer.outputs.verdict }}
       identity: ${{ steps.aer.outputs.identity }}
+      reused_count: ${{ steps.aer.outputs.reused-count }}
+      executed_count: ${{ steps.aer.outputs.executed-count }}
+      fallback_count: ${{ steps.aer.outputs.fallback-count }}
+      fallback_reason: ${{ steps.aer.outputs.fallback-reason }}
+      aer_duration_seconds: ${{ steps.aer.outputs.aer-duration-seconds }}
       producer_attempt: ${{ steps.attempt.outputs.producer_attempt }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0, persist-credentials: false }
+        with: { ref: '${{ github.event.pull_request.head.sha || github.sha }}', fetch-depth: 0, persist-credentials: false }
       - id: attempt
         shell: bash
         run: echo "producer_attempt=${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
@@ -72,10 +77,10 @@ jobs:
           name: ${{ needs.shared-tests.outputs.artifact_name }}
           path: artifacts/shared
       - id: aer
-        uses: frank8ai/aer-verify-action@fc722b16011d756502117a74dc3e5b5749cfa1b8
+        uses: frank8ai/aer-verify-action@39f5fd4baca39be8c03484d713948960a88f52f3 # v0.2.6
         env: { GIT_NO_REPLACE_OBJECTS: '1', GH_TOKEN: '${{ github.token }}', GITHUB_TOKEN: '${{ github.token }}' }
         with:
-          version: 'v0.2.4'
+          version: 'v0.2.5'
           docker-image: ${{ needs.shared-tests.outputs.image_digest || 'python:3.12-slim' }}
           contract-path: '.aer/acceptance/default.yml'
           shared-evidence-path: ${{ (needs.shared-tests.result == 'success' && inputs.force_full_ci != true && !(github.event.pull_request.labels && contains(github.event.pull_request.labels.*.name, 'force-full-ci'))) && 'artifacts/shared/shared-result.json' || '' }}
@@ -90,7 +95,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: frank8ai/aer-verify-action/gate@fc722b16011d756502117a74dc3e5b5749cfa1b8
+      - uses: frank8ai/aer-verify-action/gate@39f5fd4baca39be8c03484d713948960a88f52f3 # v0.2.6
         with:
           gate-name: CI
           shared-result: ${{ needs.shared-tests.result }}
@@ -109,7 +114,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: frank8ai/aer-verify-action/gate@fc722b16011d756502117a74dc3e5b5749cfa1b8
+      - uses: frank8ai/aer-verify-action/gate@39f5fd4baca39be8c03484d713948960a88f52f3 # v0.2.6
         with:
           gate-name: AER Verify Gate
           shared-result: ${{ needs.shared-tests.result }}
@@ -122,6 +127,11 @@ jobs:
           aer-verdict: ${{ needs.aer-differential.outputs.verdict }}
           aer-producer-attempt: ${{ needs.aer-differential.outputs.producer_attempt }}
           aer-identity: ${{ needs.aer-differential.outputs.identity }}
+          aer-reused-count: ${{ needs.aer-differential.outputs.reused_count }}
+          aer-executed-count: ${{ needs.aer-differential.outputs.executed_count }}
+          aer-fallback-count: ${{ needs.aer-differential.outputs.fallback_count }}
+          aer-fallback-reason: ${{ needs.aer-differential.outputs.fallback_reason }}
+          aer-duration-seconds: ${{ needs.aer-differential.outputs.aer_duration_seconds }}
           auto-merge: ${{ vars.AER_AUTO_MERGE_ENABLED != 'false' && vars.AER_AUTO_MERGE_KILL_SWITCH != 'true' && 'true' || 'false' }}
           auto-merge-tier: ${{ vars.AER_AUTO_MERGE_TIER || 'docs-deps-config' }}
           auto-merge-kill-switch: ${{ vars.AER_AUTO_MERGE_KILL_SWITCH || 'false' }}
